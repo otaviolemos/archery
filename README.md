@@ -1,6 +1,18 @@
 # Archer Pushup Pose Analyzer
 
-An MVP backend pipeline that annotates front-facing archer pushup videos with arm wireframes, elbow angles, and exercise phase detection using **Roboflow pose estimation**.
+An end-to-end prototype that annotates front-facing archer pushup videos with arm wireframes, elbow angles, and exercise phase detection using **Roboflow pose estimation**.
+
+## Why This Project
+
+This project was built to explore the full path from **Roboflow pose models to a user-facing product feature**.
+
+Rather than focusing on model training, the goal was to understand:
+- how pose estimation behaves in real video inputs,
+- how noisy predictions affect UX,
+- and how to design a simple, debounced, explainable system that could plausibly ship as part of a real application.
+
+The focus was intentionally on **system design, data flow, and user feedback**, not model architecture.
+
 
 ## Features
 
@@ -10,6 +22,18 @@ An MVP backend pipeline that annotates front-facing archer pushup videos with ar
 - **Smart Highlighting**: Highlights the arm that should be extended based on phase
 - **Low Confidence Handling**: Grays out arms when keypoint confidence is below threshold
 - **JSON Metrics**: Outputs per-frame data for debugging and future analysis
+
+## Design Tradeoffs & Limitations
+
+This is intentionally a simple prototype, with several known limitations:
+
+- **Single-person assumption**: The pipeline assumes one visible subject; a production system would need identity tracking.
+- **Heuristic phase detection**: Phase logic is rule-based for transparency; a learned approach could be explored later.
+- **Offline processing**: This runs on recorded video; a real-time version would require different latency and buffering strategies.
+- **Minimal testing**: Core geometry and phase logic are deterministic and testable, but tests were omitted to keep the MVP small.
+
+These constraints were chosen to prioritize clarity and iteration speed over completeness.
+
 
 ## Installation
 
