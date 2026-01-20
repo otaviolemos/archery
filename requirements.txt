@@ -1,0 +1,13 @@
+# Roboflow Inference SDK - runs pose models locally
+# This is the core library for running ML models from Roboflow
+# Requires Python 3.9-3.12
+inference>=0.18.0
+
+# OpenCV for video processing (reading frames, writing output)
+opencv-python>=4.8.0
+
+# NumPy for numerical operations (angles, coordinates)
+numpy>=1.24.0
+
+# Python dotenv for loading environment variables
+python-dotenv>=1.0.0
