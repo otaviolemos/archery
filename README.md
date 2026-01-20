@@ -1,6 +1,6 @@
 # Archer Pushup Pose Analyzer
 
-An end-to-end prototype that annotates front-facing archer pushup videos with arm wireframes, elbow angles, and exercise phase detection using **Roboflow pose estimation**.
+A full-stack application that analyzes front-facing archer pushup videos with arm wireframes, elbow angles, rep counting, and form evaluation using **Roboflow pose estimation**.
 
 ## Why This Project
 
@@ -13,15 +13,27 @@ Rather than focusing on model training, the goal was to understand:
 
 The focus was intentionally on **system design, data flow, and user feedback**, not model architecture.
 
+## Architecture
+
+```
+┌─────────────────┐      ┌──────────────────┐      ┌─────────────────┐
+│  React Frontend │ ───▶ │  Node.js Backend │ ───▶ │  Python Engine  │
+│  (Vite + TS)    │      │  (Express + TS)  │      │  (Roboflow)     │
+└─────────────────┘      └──────────────────┘      └─────────────────┘
+     Port 5173               Port 3001              CLI / Child Process
+```
 
 ## Features
 
 - **Arm Wireframes**: Draws shoulder → elbow → wrist connections for both arms
 - **Elbow Angles**: Displays the angle at each elbow joint (smoothed with EMA)
 - **Phase Detection**: Identifies LEFT / RIGHT / CENTER phases with debounce
+- **Rep Counting**: Automatically counts complete repetitions (LEFT → RIGHT → LEFT = 1 rep)
+- **Form Evaluation**: Checks if the extended arm is straight (≥160°) and provides feedback
 - **Smart Highlighting**: Highlights the arm that should be extended based on phase
 - **Low Confidence Handling**: Grays out arms when keypoint confidence is below threshold
 - **JSON Metrics**: Outputs per-frame data for debugging and future analysis
+- **Web Interface**: Upload videos via a beautiful React UI and view results instantly
 
 ## Design Tradeoffs & Limitations
 
@@ -34,65 +46,71 @@ This is intentionally a simple prototype, with several known limitations:
 
 These constraints were chosen to prioritize clarity and iteration speed over completeness.
 
+---
 
-## Installation
+## Quick Start (Web App)
 
 ### Prerequisites
 
-**Python 3.12 or lower is required** (Roboflow Inference SDK doesn't support Python 3.13 yet).
+- **Python 3.12** (Roboflow Inference SDK doesn't support Python 3.13 yet)
+- **Node.js 18+** and npm
+
+### 1. Set up Python environment
 
 ```bash
-# Check your Python version
-python3 --version
-
-# If you have Python 3.13, install Python 3.12 via Homebrew (macOS):
+# Install Python 3.12 if needed (macOS)
 brew install python@3.12
-```
 
-### 1. Create a virtual environment with Python 3.12
-
-```bash
-# macOS with Homebrew Python 3.12:
+# Create venv with Python 3.12 (macOS)
 /opt/homebrew/bin/python3.12 -m venv venv
 source venv/bin/activate
+pip install -r requirements.txt
 
-# Or if python3.12 is in your PATH:
-python3.12 -m venv venv
+# Windows alternative:
+# py -3.12 -m venv venv
+# venv\Scripts\activate
+```
+
+### 2. Start the backend
+
+```bash
+# Make sure the Python venv is activated first!
 source venv/bin/activate
 
-# Windows:
-py -3.12 -m venv venv
-venv\Scripts\activate
+cd backend
+npm install
+npm run dev
+# Server runs on http://localhost:3001
 ```
 
-### 2. Install dependencies
+### 3. Start the frontend (new terminal)
 
 ```bash
-pip install -r requirements.txt
+cd frontend
+npm install
+npm run dev
+# Opens http://localhost:5173
 ```
 
-### 3. Set up Roboflow API Key (if needed)
+### 4. Use the app
 
-For public pre-trained models like `yolov8n-pose-640`, no API key is required.
+1. Open http://localhost:5173 in your browser
+2. Upload an archer pushup video (MP4, MOV, or AVI)
+3. Wait for analysis to complete
+4. View the annotated video with rep count, form score, and per-frame metrics
 
-For custom or private models, set your API key:
+---
 
-```bash
-export ROBOFLOW_API_KEY="your_api_key_here"
-```
+## CLI Usage (Without Web Interface)
 
-Or create a `.env` file:
-
-```env
-ROBOFLOW_API_KEY=your_api_key_here
-ROBOFLOW_MODEL_ID=yolov8n-pose-640
-```
-
-## Usage
+If you prefer to run the Python analysis directly without the web interface:
 
 ### Basic Usage
 
 ```bash
+# Activate venv first
+source venv/bin/activate
+
 python -m app.annotate --input ./inputs/archer-1.mp4 --output ./output/annotated.mp4
 ```
 
@@ -118,6 +136,8 @@ python -m app.annotate \
 | `--phase-threshold` | 0.10 | Normalized threshold for phase detection |
 | `--debounce-frames` | 6 | Consecutive frames required to change phase |
 | `--ema-alpha` | 0.8 | EMA smoothing factor (higher = less smoothing) |
+| `--max-jump` | 50 | Max pixel jump before keypoint is rejected as outlier |
+| `--straight-threshold` | 160.0 | Minimum angle (degrees) for "straight arm" form |
 | `--model-id` | yolov8n-pose-640 | Roboflow model identifier |
 
 ## Output
@@ -127,8 +147,10 @@ python -m app.annotate \
 - Green wireframe: Highlighted arm (should be extended)
 - Yellow wireframe: Non-highlighted arm
 - Gray wireframe: Low confidence detection
-- Phase label at top: LEFT / RIGHT / CENTER
+- Phase label at top-left: LEFT / RIGHT / CENTER
+- Rep count at top-right: "Reps: 5"
 - Angle labels near each elbow: "L: 145°", "R: 92°"
+- Form feedback at bottom: "Good form!" (green) or "Bend extended arm!" (red)
 
 ### JSON Sidecar (`output/annotated.json`)
 
@@ -150,6 +172,8 @@ python -m app.annotate \
     "totalFrames": 450,
     "durationSec": 15.0
   },
+  "totalReps": 5,
+  "formScorePercent": 87.3,
   "frames": [
     {
       "frameIndex": 0,
@@ -158,35 +182,101 @@ python -m app.annotate \
       "leftElbowDeg": 145.3,
       "rightElbowDeg": 142.8,
       "leftConfOk": true,
-      "rightConfOk": true
+      "rightConfOk": true,
+      "repCount": 0,
+      "formFeedback": "Good form!",
+      "isGoodForm": true
     }
   ]
 }
 ```
 
+---
+
+## API Reference
+
+### `POST /api/analyze`
+
+Upload a video for analysis.
+
+**Request:**
+- Content-Type: `multipart/form-data`
+- Body: `video` - Video file (MP4, MOV, or AVI, max 100MB)
+
+**Response:**
+```json
+{
+  "success": true,
+  "results": {
+    "videoUrl": "/api/outputs/annotated-1234567890.mp4",
+    "totalReps": 5,
+    "formScorePercent": 87.3,
+    "videoProperties": {
+      "fps": 30.0,
+      "width": 1920,
+      "height": 1080,
+      "totalFrames": 450,
+      "durationSec": 15.0
+    },
+    "frames": [...]
+  }
+}
+```
+
+### `GET /api/outputs/:filename`
+
+Retrieve the annotated video file.
+
+### `GET /api/health`
+
+Health check endpoint.
+
 ## Project Structure
 
 ```
 archery/
-├── app/
-│   ├── __init__.py      # Package init
-│   ├── annotate.py      # CLI entry point & main pipeline
-│   ├── pose.py          # Roboflow inference wrapper
-│   ├── geometry.py      # Angle calculation & EMA smoothing
-│   ├── phase.py         # Phase detection with debounce
-│   └── overlay.py       # OpenCV drawing functions
-├── inputs/              # Input videos
-│   └── archer-1.mp4
-├── output/              # Generated outputs
-├── requirements.txt     # Python dependencies
-└── README.md           # This file
+├── app/                      # Python analysis engine
+│   ├── __init__.py           # Package init
+│   ├── annotate.py           # CLI entry point & main pipeline
+│   ├── pose.py               # Roboflow inference wrapper
+│   ├── geometry.py           # Angle calculation & EMA smoothing
+│   ├── phase.py              # Phase detection, rep counting, form evaluation
+│   └── overlay.py            # OpenCV drawing functions
+│
+├── backend/                  # TypeScript API server
+│   ├── src/
+│   │   ├── index.ts          # Express server setup
+│   │   ├── routes/
+│   │   │   └── analyze.ts    # Video upload & analysis endpoint
+│   │   └── services/
+│   │       └── analyzer.ts   # Python script wrapper
+│   ├── uploads/              # Temporary uploaded files
+│   ├── outputs/              # Generated annotated videos
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── frontend/                 # React web interface
+│   ├── src/
+│   │   ├── App.tsx           # Main application component
+│   │   ├── components/
+│   │   │   ├── VideoUpload.tsx
+│   │   │   └── AnalysisResults.tsx
+│   │   └── types/
+│   │       └── analysis.ts   # TypeScript interfaces
+│   ├── package.json
+│   └── vite.config.ts
+│
+├── inputs/                   # Sample input videos
+├── output/                   # CLI output directory
+├── requirements.txt          # Python dependencies
+└── README.md
 ```
 
 ## How It Works
 
 ### 1. Pose Estimation (Roboflow)
 
-Uses `yolov8n-pose-640` (or custom model) to detect 17 COCO keypoints per person:
+Uses a Roboflow-hosted `YOLOv8` pose model (`yolov8n-pose-640`) via the Roboflow Inference SDK:
 - We extract: shoulders, elbows, wrists, hips
 - Each keypoint has (x, y, confidence)
 
@@ -218,13 +308,30 @@ shift_score = (torsoX - handsX) / shoulderWidth
 
 Debounced to require 6 consecutive frames before changing.
 
-### 5. Overlay
+### 5. Rep Counting
+
+Counts complete archer pushup repetitions:
+- A rep is a full cycle: LEFT → RIGHT → LEFT (or RIGHT → LEFT → RIGHT)
+- Tracks the starting side and only counts when returning to that side
+- CENTER phases are ignored for rep counting
+
+### 6. Form Evaluation
+
+Evaluates if the extended arm is straight during each phase:
+- During LEFT phase: checks if RIGHT elbow angle ≥ 160°
+- During RIGHT phase: checks if LEFT elbow angle ≥ 160°
+- Provides real-time feedback ("Good form!" or "Bend extended arm!")
+- Calculates overall form score as percentage of frames with good form
+
+### 7. Overlay
 
 Draws wireframes and text using OpenCV:
 - Phase LEFT: Highlight RIGHT arm (green, thick lines)
 - Phase RIGHT: Highlight LEFT arm (green, thick lines)
 - Center: Both arms yellow
 - Low confidence: Gray wireframe, "low conf" label
+- Rep count displayed in top-right corner
+- Form feedback displayed at bottom of frame
 
 ## Customization
 
