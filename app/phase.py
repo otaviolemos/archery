@@ -2,15 +2,15 @@
 Phase Detection for Archer Pushups.
 
 This module determines which phase of the archer pushup the person is in:
-- LEFT: Weight shifted left (right arm extended, left arm bent)
-- RIGHT: Weight shifted right (left arm extended, right arm bent)
+- LEFT: Going down to the left (left arm bends, right arm extends)
+- RIGHT: Going down to the right (right arm bends, left arm extends)
 - CENTER: Neutral position (transitioning or standard pushup position)
 
 Detection Logic:
 ----------------
 In a FRONT-FACING camera view:
-- When person shifts LEFT, their hands move RIGHT relative to torso (from camera POV)
-- When person shifts RIGHT, their hands move LEFT relative to torso
+- When person goes DOWN-RIGHT, their hands shift RIGHT relative to torso
+- When person goes DOWN-LEFT, their hands shift LEFT relative to torso
 
 We compute:
     s = (torsoX - midHandsX) / shoulderWidth
@@ -20,8 +20,8 @@ Where:
 - midHandsX = midpoint of wrists
 - shoulderWidth = distance between shoulders (for normalization)
 
-If s < -threshold: hands are right of torso → person shifted LEFT
-If s > +threshold: hands are left of torso → person shifted RIGHT
+If s < -threshold: hands are right of torso → person going RIGHT
+If s > +threshold: hands are left of torso → person going LEFT
 Else: CENTER
 
 Debouncing:
@@ -40,9 +40,9 @@ class Phase(Enum):
     """
     Exercise phase enumeration.
     
-    For archer pushups:
-    - LEFT: Weight on left arm, right arm extended
-    - RIGHT: Weight on right arm, left arm extended  
+    For archer pushups (named by direction person is going):
+    - LEFT: Going down to the left, left arm bends, RIGHT arm should be extended
+    - RIGHT: Going down to the right, right arm bends, LEFT arm should be extended
     - CENTER: Neutral/transitioning position
     """
     LEFT = "LEFT"
@@ -173,12 +173,13 @@ class PhaseDetector:
         shift_score = (torso_x - hands_x) / max(shoulder_width, eps)
         
         # Apply threshold
+        # Phase is named by which DIRECTION the person is going (not which arm is working)
         if shift_score < -self.threshold:
-            # Hands are right of torso → person shifted LEFT
-            return Phase.LEFT
-        elif shift_score > self.threshold:
-            # Hands are left of torso → person shifted RIGHT
+            # Hands are right of torso → person going DOWN-RIGHT
             return Phase.RIGHT
+        elif shift_score > self.threshold:
+            # Hands are left of torso → person going DOWN-LEFT
+            return Phase.LEFT
         else:
             return Phase.CENTER
     
@@ -241,25 +242,25 @@ class FormEvaluator:
     Evaluates form quality for archer pushups.
     
     Good Form Criteria:
-    - When in LEFT phase: RIGHT arm should be straight (extended)
-    - When in RIGHT phase: LEFT arm should be straight (extended)
-    - "Straight" means elbow angle ≥ threshold (default 160°)
+    - When in LEFT phase (going left): RIGHT arm should be straight (extended)
+    - When in RIGHT phase (going right): LEFT arm should be straight (extended)
+    - "Straight" means elbow angle ≥ threshold (default 150°)
     
     A perfectly straight arm = 180°
-    A bent arm < 160° (adjust threshold as needed)
+    A bent arm < 150° (adjust threshold as needed)
     
     Usage:
         evaluator = FormEvaluator(straight_threshold=160)
         feedback = evaluator.evaluate(phase, left_angle, right_angle)
     """
     
-    def __init__(self, straight_threshold: float = 160.0):
+    def __init__(self, straight_threshold: float = 150.0):
         """
         Initialize the form evaluator.
         
         Args:
             straight_threshold: Minimum angle (degrees) to consider arm "straight".
-                               Default 160° allows for slight natural bend.
+                               Default 150° allows for natural bend during the exercise.
                                180° = perfectly straight
                                90° = right angle (very bent)
         """
@@ -305,8 +306,8 @@ class FormEvaluator:
             return result
         
         # Determine which arm should be straight
-        # LEFT phase = weight on left, RIGHT arm should be extended
-        # RIGHT phase = weight on right, LEFT arm should be extended
+        # LEFT phase = going down-left, left arm bends, RIGHT arm should be extended
+        # RIGHT phase = going down-right, right arm bends, LEFT arm should be extended
         if phase == Phase.LEFT:
             result["target_arm"] = "right"
             target_angle = right_angle
