@@ -93,6 +93,7 @@ router.post('/', upload.single('video'), async (req: Request, res: Response): Pr
       emaAlpha: parseFloat(req.query.emaAlpha as string) || 0.5,
       maxJump: parseFloat(req.query.maxJump as string) || 60,
       straightThreshold: parseFloat(req.query.straightThreshold as string) || 150,
+      phaseThreshold: parseFloat(req.query.phaseThreshold as string) || 0.15,  // Less sensitive than 0.10
     };
 
     // Run the Python analysis

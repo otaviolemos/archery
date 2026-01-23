@@ -19,9 +19,10 @@ function App() {
     formData.append('video', file);
 
     // Simulate progress (actual progress would require SSE or WebSocket)
+    // Slower progression: ~5% every 800ms, caps at 85% to leave room for completion
     const progressInterval = setInterval(() => {
-      setProgress((prev) => Math.min(prev + Math.random() * 15, 90));
-    }, 500);
+      setProgress((prev) => Math.min(prev + Math.random() * 5 + 2, 85));
+    }, 800);
 
     try {
       const response = await fetch('/api/analyze', {
