@@ -234,8 +234,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--straight-threshold",
         type=float,
-        default=160.0,
-        help="Minimum elbow angle (degrees) to consider arm 'straight' for form eval (default: 160)"
+        default=150.0,
+        help="Minimum elbow angle (degrees) to consider arm 'straight' for form eval (default: 150)"
     )
     
     return parser.parse_args()

@@ -29,7 +29,7 @@ The focus was intentionally on **system design, data flow, and user feedback**, 
 - **Elbow Angles**: Displays the angle at each elbow joint (smoothed with EMA)
 - **Phase Detection**: Identifies LEFT / RIGHT / CENTER phases with debounce
 - **Rep Counting**: Automatically counts complete repetitions (LEFT → RIGHT → LEFT = 1 rep)
-- **Form Evaluation**: Checks if the extended arm is straight (≥160°) and provides feedback
+- **Form Evaluation**: Checks if the extended arm is straight (≥150°) and provides feedback
 - **Smart Highlighting**: Highlights the arm that should be extended based on phase
 - **Low Confidence Handling**: Grays out arms when keypoint confidence is below threshold
 - **JSON Metrics**: Outputs per-frame data for debugging and future analysis
@@ -137,7 +137,7 @@ python -m app.annotate \
 | `--debounce-frames` | 6 | Consecutive frames required to change phase |
 | `--ema-alpha` | 0.8 | EMA smoothing factor (higher = less smoothing) |
 | `--max-jump` | 50 | Max pixel jump before keypoint is rejected as outlier |
-| `--straight-threshold` | 160.0 | Minimum angle (degrees) for "straight arm" form |
+| `--straight-threshold` | 150.0 | Minimum angle (degrees) for "straight arm" form |
 | `--model-id` | yolov8n-pose-640 | Roboflow model identifier |
 
 ## Output
@@ -302,8 +302,8 @@ Determines exercise phase based on hand position relative to torso:
 ```
 shift_score = (torsoX - handsX) / shoulderWidth
 ```
-- shift_score < -0.10 → LEFT phase
-- shift_score > +0.10 → RIGHT phase
+- shift_score < -0.10 → RIGHT phase (going right, hands shifted right)
+- shift_score > +0.10 → LEFT phase (going left, hands shifted left)
 - else → CENTER
 
 Debounced to require 6 consecutive frames before changing.
@@ -318,16 +318,16 @@ Counts complete archer pushup repetitions:
 ### 6. Form Evaluation
 
 Evaluates if the extended arm is straight during each phase:
-- During LEFT phase: checks if RIGHT elbow angle ≥ 160°
-- During RIGHT phase: checks if LEFT elbow angle ≥ 160°
+- During LEFT phase (going left): checks if RIGHT elbow angle ≥ 150°
+- During RIGHT phase (going right): checks if LEFT elbow angle ≥ 150°
 - Provides real-time feedback ("Good form!" or "Bend extended arm!")
 - Calculates overall form score as percentage of frames with good form
 
 ### 7. Overlay
 
 Draws wireframes and text using OpenCV:
-- Phase LEFT: Highlight RIGHT arm (green, thick lines)
-- Phase RIGHT: Highlight LEFT arm (green, thick lines)
+- Phase LEFT (going left): Highlight RIGHT arm (green, thick lines)
+- Phase RIGHT (going right): Highlight LEFT arm (green, thick lines)
 - Center: Both arms yellow
 - Low confidence: Gray wireframe, "low conf" label
 - Rep count displayed in top-right corner

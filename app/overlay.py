@@ -307,8 +307,8 @@ def draw_overlay(
         Annotated frame (copy of input with overlays)
     
     Arm Highlighting Logic:
-    - Phase LEFT: highlight RIGHT arm (it should be straight)
-    - Phase RIGHT: highlight LEFT arm (it should be straight)
+    - Phase LEFT (going left): highlight RIGHT arm (it should be straight)
+    - Phase RIGHT (going right): highlight LEFT arm (it should be straight)
     - Phase CENTER: both neutral (yellow)
     """
     # Work on a copy to avoid modifying the original
